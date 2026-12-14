@@ -79,7 +79,7 @@ interface ExtensionState {
 function getFormAction(actionType: TrackActionType) {
   switch (actionType) {
     case "new_connection":
-      return "Add%20Connection";
+      return "New%20Connection";
     case "dtm":
       return "DTM";
     case "birthday":
@@ -309,6 +309,7 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
                 `Do you want to track tweets from ${Object.keys(response?.data?.tweetsMap).join(" & ")} accounts?`,
               )
             ) {
+              // https://app.youform.com/forms/f6gffax5
               window.open(
                 `https://app.youform.com/forms/f6gffax5?url=${response.data.url}&caption=${response.data.caption}`,
                 "_blank",
@@ -316,6 +317,10 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
             }
             return;
           }
+          bookmarks2ActionLogger.debug("trackBookmark", {
+            youFormUrl: `https://app.youform.com/forms/f6gffax5?url=${response.data.url}&caption=${response.data.caption}`,
+          });
+          // https://app.youform.com/forms/f6gffax5
           window.open(
             `https://app.youform.com/forms/f6gffax5?url=${response.data.url}&caption=${response.data.caption}`,
             "_blank",
