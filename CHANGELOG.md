@@ -1,5 +1,11 @@
 # linkedin-extension
 
+## 0.5.10
+
+### Patch Changes
+
+- Fix WhatsApp phone number extraction issue where stale DOM elements from Single Page Application navigations were being retrieved.
+
 ## 0.5.9
 
 ### Patch Changes

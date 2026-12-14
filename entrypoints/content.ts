@@ -15,6 +15,9 @@ function getWhatsAppNumber(): { success: boolean; phoneNumber?: string } {
       links,
     });
     for (const link of links) {
+      // Ensure the link is actually visible in the DOM
+      if (link.getClientRects().length === 0) continue;
+
       appLogger.debug("[contentScript] getWhatsAppNumber", {
         link,
       });
@@ -220,6 +223,7 @@ export default defineContentScript({
   matches: [
     "*://*.linkedin.com/feed/*",
     "*://*.linkedin.com/in/*",
+    "*://*.linkedin.com/posts/*",
     "*://*.instagram.com/*",
     "*://*.x.com/*",
     "*://contacts.google.com/*",

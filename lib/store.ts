@@ -240,6 +240,7 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
   },
 
   getWhatsAppNumber: async () => {
+    set({ whatsAppNumber: null }); // Clear stale state
     try {
       const [tab] = await browser.tabs.query({
         active: true,
