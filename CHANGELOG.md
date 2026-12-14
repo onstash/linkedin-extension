@@ -1,5 +1,15 @@
 # linkedin-extension
 
+## [0.6.0](https://github.com/onstash/linkedin-extension/compare/linkedin-extension-v0.5.10...linkedin-extension-v0.6.0) (2026-12-14)
+
+
+### Features
+
+* add shadcn UI and track profile feature ([#2](https://github.com/onstash/linkedin-extension/issues/2)) ([39a6c51](https://github.com/onstash/linkedin-extension/commit/39a6c511caa6a8658c7006e60817fc4c8997ddeb))
+* **extension:** add context menu tracking & refine content parsing ([#6](https://github.com/onstash/linkedin-extension/issues/6)) ([c982110](https://github.com/onstash/linkedin-extension/commit/c9821102c8a274175c72197a502bcaa4e836bb52))
+* initial commit ([f4fa21a](https://github.com/onstash/linkedin-extension/commit/f4fa21a145fafbf6c8879ee46448dca9da9e47c3))
+* move state to zustand store ([#3](https://github.com/onstash/linkedin-extension/issues/3)) ([b72f54c](https://github.com/onstash/linkedin-extension/commit/b72f54c3e35e7043e1faf62820dc7d24a705ffbd))
+
 ## 0.5.10
 
 ### Patch Changes
