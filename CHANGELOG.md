@@ -1,5 +1,37 @@
 # linkedin-extension
 
+## 0.5.10
+
+### Patch Changes
+
+- Fix WhatsApp phone number extraction issue where stale DOM elements from Single Page Application navigations were being retrieved.
+
+## 0.5.9
+
+### Patch Changes
+
+- 5b8eddf, 6b21b43: Decouple WhatsApp messenger UI into its own component and restrict its rendering to Google Contacts page. 
+
+## 0.5.8
+
+## 0.5.3
+
+### Patch Changes
+
+- 10f148d: Bump version.
+
+## 0.5.2
+
+### Patch Changes
+
+- 2f94d44: Refactor to state machine.
+
+## 0.5.1
+
+### Patch Changes
+
+- 73f8430: Resolve highlighting race conditions and parsing.
+
 ## 0.5.0
 
 ### Minor Changes

@@ -2,6 +2,8 @@ import { create } from "zustand";
 import {
   linkedInDegreeHighlightingLogger,
   bookmarks2ActionLogger,
+  linkedInLogger,
+  appLogger,
 } from "./logger";
 
 export type TrackActionType =
@@ -36,9 +38,17 @@ type TrackBookmarkResultTwitter = TrackResult<{
   tweetsMap: Record<string, string[]>;
 }>;
 
+export const HIGHLIGHT_STATES = {
+  IDLE: "IDLE",
+  WAITING: "WAITING",
+  ACTIVE: "ACTIVE",
+} as const;
+
+export type HighlightState = keyof typeof HIGHLIGHT_STATES;
+
 interface ExtensionState {
   // Degree Highlighter State
-  isHighlighting: boolean;
+  highlightState: HighlightState;
   highlightStatus: string;
   highlightError: Error | null;
 
@@ -59,6 +69,11 @@ interface ExtensionState {
 
   // Track Bookmark
   trackBookmark: () => Promise<void>;
+
+  // WhatsApp
+  whatsAppNumber: string | null;
+  getWhatsAppNumber: () => Promise<void>;
+  openWhatsApp: () => void;
 }
 
 function getFormAction(actionType: TrackActionType) {
@@ -78,7 +93,7 @@ function getFormAction(actionType: TrackActionType) {
 
 export const useExtensionStore = create<ExtensionState>((set, get) => ({
   // Initial State - Highlighting
-  isHighlighting: false,
+  highlightState: HIGHLIGHT_STATES.IDLE,
   highlightStatus: "Ready",
   highlightError: null,
 
@@ -89,6 +104,9 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
   // Initial State - Track Bookmark
   trackBookmarkStatus: "Ready",
   trackBookmarkError: null,
+
+  // Initial State - WhatsApp
+  whatsAppNumber: null,
 
   // Check current status from content script
   checkHighlightStatus: async () => {
@@ -105,7 +123,9 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
       });
 
       set({
-        isHighlighting: response?.isActive ?? false,
+        highlightState: response?.isActive
+          ? HIGHLIGHT_STATES.ACTIVE
+          : HIGHLIGHT_STATES.IDLE,
         highlightStatus: response?.isActive ? "Highlighting active" : "Ready",
       });
     } catch {
@@ -115,26 +135,16 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
 
   // Toggle highlighting on/off
   toggleHighlightingV2: async () => {
-    const { isHighlighting } = get();
-    linkedInDegreeHighlightingLogger.debug("toggleHighlighting", {
-      isHighlighting,
-    });
+    const { highlightState } = get();
+    const isHighlighting = highlightState !== HIGHLIGHT_STATES.IDLE;
 
     try {
       const [tab] = await browser.tabs.query({
         active: true,
         currentWindow: true,
       });
-      linkedInDegreeHighlightingLogger.debug("toggleHighlighting", {
-        isHighlighting,
-        tab,
-      });
 
       if (!tab?.id) {
-        linkedInDegreeHighlightingLogger.debug("toggleHighlighting", {
-          isHighlighting,
-          tab,
-        });
         set({ highlightStatus: "No active tab found" });
         return;
       }
@@ -143,23 +153,24 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
       const action = isHighlighting
         ? "degree_highlight_stop"
         : "degree_highlight_start";
-      linkedInDegreeHighlightingLogger.debug("toggleHighlighting", {
-        isHighlighting,
-        action,
-      });
+
       const response = await browser.tabs.sendMessage(tab.id, { action });
-      linkedInDegreeHighlightingLogger.debug("toggleHighlighting", {
-        isHighlighting,
-        action,
-        response,
-      });
 
       if (response?.success) {
-        set({ isHighlighting: !isHighlighting });
-        if (action === "degree_highlight_start") {
-          set({ highlightStatus: `Highlighted ${response.count} connections` });
+        if (action === "degree_highlight_stop") {
+          set({
+            highlightState: HIGHLIGHT_STATES.IDLE,
+            highlightStatus: `Cleaned up ${response.cleaned ?? 0} highlights`,
+          });
         } else {
-          set({ highlightStatus: `Cleaned up ${response.cleaned} highlights` });
+          set({
+            highlightState: response.found
+              ? HIGHLIGHT_STATES.ACTIVE
+              : HIGHLIGHT_STATES.WAITING,
+            highlightStatus: response.found
+              ? `Highlighted ${response.count} connections`
+              : "Waiting for reactions modal...",
+          });
         }
       } else {
         set({
@@ -169,10 +180,6 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
       }
     } catch (err) {
       const error = err as Error;
-      linkedInDegreeHighlightingLogger.error("toggleHighlighting", {
-        isHighlighting,
-        error,
-      });
       set({
         highlightStatus: "Error communicating with page",
         highlightError: error,
@@ -182,6 +189,9 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
 
   // Track profile for new connections or DTM
   trackProfile: async (actionType: TrackActionType) => {
+    linkedInLogger.debug("trackProfile", {
+      actionType,
+    });
     try {
       const [tab] = await browser.tabs.query({
         active: true,
@@ -190,6 +200,10 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
 
       if (!tab?.id) {
         set({ trackProfileStatus: "No active tab found" });
+        linkedInLogger.debug("trackProfile", {
+          actionType,
+          tab,
+        });
         return;
       }
 
@@ -214,11 +228,52 @@ export const useExtensionStore = create<ExtensionState>((set, get) => ({
       }
     } catch (err) {
       const error = err as Error;
-      console.error("Error:", error);
+      linkedInLogger.error("trackProfile", {
+        actionType,
+        error,
+      });
       set({
         trackProfileStatus: "Error communicating with page",
         trackProfileError: error,
       });
+    }
+  },
+
+  getWhatsAppNumber: async () => {
+    set({ whatsAppNumber: null }); // Clear stale state
+    try {
+      const [tab] = await browser.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      appLogger.debug("getWhatsAppNumber", {
+        tab,
+      });
+      if (!tab?.id) return;
+      const response = await browser.tabs.sendMessage(tab.id, {
+        action: "get_whatsapp_number",
+      });
+      appLogger.debug("getWhatsAppNumber", {
+        response,
+      });
+      if (response?.success) {
+        set({ whatsAppNumber: response.phoneNumber ?? null });
+      } else {
+        set({ whatsAppNumber: null });
+      }
+    } catch (err) {
+      const error = err as Error;
+      appLogger.error("getWhatsAppNumber", {
+        error,
+      });
+      set({ whatsAppNumber: null });
+    }
+  },
+
+  openWhatsApp: () => {
+    const { whatsAppNumber } = get();
+    if (whatsAppNumber) {
+      window.open(`https://wa.me/${whatsAppNumber}`, "_blank");
     }
   },
 

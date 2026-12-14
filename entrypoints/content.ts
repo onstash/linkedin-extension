@@ -2,15 +2,71 @@ import {
   contentScriptLogger,
   linkedInDegreeHighlightingLogger,
   bookmarks2ActionLogger,
+  linkedInLogger,
 } from "@/lib/logger";
 import { highlight1stAnd2ndDegreeConnections } from "./popup/linkedin-content";
+import { appLogger } from "@/lib/logger";
+
+function getWhatsAppNumber(): { success: boolean; phoneNumber?: string } {
+  try {
+    appLogger.debug("[contentScript] getWhatsAppNumber");
+    const links = document.querySelectorAll<HTMLAnchorElement>("a.W7Nbnf");
+    appLogger.debug("[contentScript] getWhatsAppNumber", {
+      links,
+    });
+    for (const link of links) {
+      // Ensure the link is actually visible in the DOM
+      if (link.getClientRects().length === 0) continue;
+
+      appLogger.debug("[contentScript] getWhatsAppNumber", {
+        link,
+      });
+      if (!link || !link.href) {
+        appLogger.debug("[contentScript] getWhatsAppNumber", {
+          link,
+          href: link?.href,
+          success: false,
+        });
+        return { success: false };
+      }
+      if (!link.href.startsWith("tel:")) {
+        continue;
+      }
+      const url = new URL(link.href);
+      const phoneNumber = url.pathname;
+      appLogger.debug("[contentScript] getWhatsAppNumber", {
+        phoneNumber,
+      });
+      return { success: true, phoneNumber };
+    }
+    return { success: false };
+  } catch (err) {
+    appLogger.debug("[contentScript] getWhatsAppNumber", {
+      err,
+    });
+    return { success: false };
+  }
+}
 
 function trackProfile() {
-  const fullName = document.querySelector<HTMLElement>("a > h1");
+  linkedInLogger.debug("trackProfile");
+  let fullName = document.querySelector<HTMLElement>("a > h1");
+  linkedInLogger.debug("trackProfile", { fullName, version: 1 });
   if (!fullName) {
-    return { success: false, issues: [{ message: "Full name not found" }] };
+    fullName = document.querySelector<HTMLElement>(
+      "div[role='button'] > div > h2",
+    );
+    linkedInLogger.debug("trackProfile", { fullName, version: 2 });
+    if (!fullName) {
+      return { success: false, issues: [{ message: "Full name not found" }] };
+    }
   }
   const profileLink = window.location.href;
+  linkedInLogger.debug("trackProfile", {
+    fullName: fullName.innerText,
+    profileLink,
+    version: 3,
+  });
   return {
     success: true,
     data: {
@@ -167,8 +223,10 @@ export default defineContentScript({
   matches: [
     "*://*.linkedin.com/feed/*",
     "*://*.linkedin.com/in/*",
+    "*://*.linkedin.com/posts/*",
     "*://*.instagram.com/*",
     "*://*.x.com/*",
+    "*://contacts.google.com/*",
   ],
   main() {
     contentScriptLogger.info(
@@ -187,12 +245,11 @@ export default defineContentScript({
               action: "degree_highlight_start",
             },
           );
-          highlight1stAnd2ndDegreeConnections("start");
+          const count = highlight1stAnd2ndDegreeConnections("start");
           sendResponse({
             success: true,
-            data: {
-              action: "degree_highlight_start",
-            },
+            count,
+            found: count > 0,
           });
           break;
         case "degree_highlight_stop":
@@ -205,15 +262,16 @@ export default defineContentScript({
           highlight1stAnd2ndDegreeConnections("stop");
           sendResponse({
             success: true,
-            data: {
-              action: "degree_highlight_stop",
-            },
+            cleaned: 0,
           });
           break;
         case "degree_highlight_status":
           sendResponse({ isActive: false });
           break;
-        case "track_profile_add_connection":
+        case "get_whatsapp_number":
+          sendResponse(getWhatsAppNumber());
+          break;
+        case "track_profile_new_connection":
         case "track_profile_dtm":
         case "track_profile_birthday":
         case "track_profile_work_anniversary":
