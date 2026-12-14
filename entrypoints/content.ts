@@ -96,6 +96,7 @@ type TrackBookmarkResult = TrackResult<{
 type TrackBookmarkResultTwitter = TrackResult<{
   url: string;
   tweetsMap: Record<string, string[]>;
+  caption: string;
 }>;
 
 function trackBookmarkInstagram(): TrackBookmarkResult {
@@ -207,6 +208,7 @@ function trackBookmarkTwitter(): TrackBookmarkResultTwitter {
       data: {
         url,
         tweetsMap,
+        caption,
       },
     };
   } catch (err: unknown) {
