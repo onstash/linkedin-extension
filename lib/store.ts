@@ -36,6 +36,7 @@ type TrackBookmarkResult = TrackResult<{
 type TrackBookmarkResultTwitter = TrackResult<{
   url: string;
   tweetsMap: Record<string, string[]>;
+  caption: string;
 }>;
 
 export const HIGHLIGHT_STATES = {

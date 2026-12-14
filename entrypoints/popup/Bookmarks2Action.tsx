@@ -16,7 +16,7 @@ export function TrackBookmarks2Action() {
       </CardHeader>
       <CardContent className="space-y-4">
         <Button
-          onClick={() => trackBookmark({ url: "", caption: "" })}
+          onClick={() => trackBookmark()}
           variant="default"
           className="w-full"
           size="lg"
